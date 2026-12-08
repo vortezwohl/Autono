@@ -212,6 +212,8 @@ I provide `McpAgent` to support tool calls based on the MCP protocol. Below is a
 
     - `StdioMcpConfig` is an alias for `mcp.client.stdio.StdioServerParameters` and serves as the MCP server connection configuration.
 
+    - `StreamableHttpMcpConfig` serves as the connection configuration for a remote Streamable HTTP MCP server, including its URL and headers.
+
     - `@mcp_session(mcp_config: StdioMcpConfig)` allows you to declare a function as an MCP session.
 
     - `sync_call` allows you to synchronizedly call a coroutine function.
@@ -255,6 +257,32 @@ I provide `McpAgent` to support tool calls based on the MCP protocol. Below is a
         @mcp_session('http://localhost:8000/sse')
         async def run(session, request: str) -> str:
             ...
+        ```
+
+    - To connect with a Streamable HTTP based MCP server, use `StreamableHttpMcpConfig`. For example, [Floo](https://getfloo.com/docs/guides/mcp) is a remote MCP server that lets an agent build and run production web apps: hosting, Postgres, auth, scheduled jobs and storage, managed through MCP. Set your Floo API key as the `FLOO_KEY` environment variable, then pass it as a Bearer header:
+
+        ```python
+        import os
+
+        from autono import StreamableHttpMcpConfig
+
+        floo_mcp_config = StreamableHttpMcpConfig(
+            url='https://api.getfloo.com/mcp',
+            headers={'Authorization': f"Bearer {os.environ['FLOO_KEY']}"}
+        )
+        ```
+
+        ```python
+        @sync_call
+        @mcp_session(floo_mcp_config)
+        async def run(session, request: str) -> str:
+            mcp_agent = await McpAgent(session=session, brain=get_openai_model()).fetch_abilities()
+            result = await mcp_agent.assign(request).just_do_it()
+            return result.conclusion
+
+        if __name__ == '__main__':
+            ret = run(request='List my Floo apps, then deploy the current project and show me the latest logs.')
+            print(ret)
         ```
     
     - To connect via websocket with a WS based MCP server, provide the URL.
